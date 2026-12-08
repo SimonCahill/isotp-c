@@ -20,7 +20,8 @@ const IsoTpCanMessage isotp_layout_probe[] = {
     { { .single_frame        = { .type = 0x0, .SF_DL = 0x7 } } },                               /* 07 */
     { { .single_frame_escape = { .type = 0x0, .set_to_zero = 0x0, .SF_DL = 0x3E } } },          /* 00 3e */
     { { .first_frame_short   = { .type = 0x1, .FF_DL_high = 0x2, .FF_DL_low = 0x34 } } },       /* 12 34 */
-    { { .first_frame_long    = { .type = 0x1, .set_to_zero_high = 0x0, .set_to_zero_low = 0 } } }, /* 10 00 */
+    { { .first_frame_long    = { .type = 0x1, .set_to_zero_high = 0x0, .set_to_zero_low = 0,
+                                 .FF_DL = { 0x00, 0x01, 0x23, 0x45 } } } },                     /* 10 00 00 01 23 45 */
     { { .consecutive_frame   = { .type = 0x2, .SN = 0x5 } } },                                  /* 25 */
     { { .flow_control        = { .type = 0x3, .FS = 0x1, .BS = 0x0A, .STmin = 0x14 } } },       /* 31 0a 14 */
 };

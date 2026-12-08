@@ -183,7 +183,7 @@ ISOTP_PACKED_STRUCT({
     uint8_t  set_to_zero_high : 4;
     uint8_t  type             : 4;
     uint8_t  set_to_zero_low;
-    uint32_t FF_DL;
+    uint8_t  FF_DL[4]; /* most significant byte first */
     uint8_t  data[ISO_TP_MAX_CAN_FRAME_SIZE - 6];
 } IsoTpFirstFrameLong);
 
@@ -273,7 +273,7 @@ ISOTP_PACKED_STRUCT({
     uint8_t  type             : 4;
     uint8_t  set_to_zero_high : 4;
     uint8_t  set_to_zero_low;
-    uint32_t FF_DL;
+    uint8_t  FF_DL[4]; /* most significant byte first */
     uint8_t  data[ISO_TP_MAX_CAN_FRAME_SIZE - 6];
 } IsoTpFirstFrameLong);
 
