@@ -48,7 +48,7 @@ done
 # One frame of each type, as layout_probe.c builds them. The probe asserts that
 # each message is ISO_TP_MAX_CAN_FRAME_SIZE bytes, so the frame size follows
 # from the length of what armcl emitted.
-prefixes=(07 003e 1234 1000 25 310a14)
+prefixes=(07 003e 1234 100000012345 25 310a14)
 actual=$(python3 "$repo_root/.github/scripts/elf-section.py" "$out/layout_probe.obj" isotp_layout_probe)
 frame_digits=$(( ${#actual} / ${#prefixes[@]} ))
 expected=
