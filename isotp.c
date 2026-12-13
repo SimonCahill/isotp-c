@@ -35,6 +35,22 @@ static uint8_t isotp_ceil_can_dl(uint8_t length) {
     return isotp_can_fd_frame_sizes[sizeof(isotp_can_fd_frame_sizes) / sizeof(isotp_can_fd_frame_sizes[0]) - 1];
 }
 
+/* Writes value as four bytes, most significant first, as ISO 15765-2 orders a long
+ * First Frame's FF_DL. Byte by byte, so the bus order does not depend on the target's
+ * byte order or on how it handles an unaligned 32-bit access.
+ */
+static void isotp_put_be32(uint8_t bytes[4], uint32_t value) {
+    bytes[0] = (uint8_t)(value >> 24);
+    bytes[1] = (uint8_t)(value >> 16);
+    bytes[2] = (uint8_t)(value >> 8);
+    bytes[3] = (uint8_t)value;
+}
+
+/* Reads four bytes, most significant first, written by isotp_put_be32() */
+static uint32_t isotp_get_be32(const uint8_t bytes[4]) {
+    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+}
+
 /* Returns logic true if length is a CAN_DL which can be transmitted on a CAN(-FD) bus */
 static uint8_t isotp_is_valid_can_dl(uint8_t length) { return (uint8_t)(length == isotp_ceil_can_dl(length)); }
 
@@ -221,7 +237,7 @@ static int isotp_send_first_frame(IsoTpLink* link, uint32_t id) {
         message.as.first_frame_long.set_to_zero_high = 0;
         message.as.first_frame_long.set_to_zero_low  = 0;
         message.as.first_frame_long.type             = ISOTP_PCI_TYPE_FIRST_FRAME;
-        message.as.first_frame_long.FF_DL            = LE32TOH(link->send_size);
+        isotp_put_be32(message.as.first_frame_long.FF_DL, link->send_size);
         (void)memcpy(message.as.first_frame_long.data, link->send_buffer, data_length);
     }
 
@@ -349,7 +365,7 @@ static int isotp_receive_first_frame(IsoTpLink* link, IsoTpCanMessage* message, 
     /* if length is ZERO we get a long message > 4095bytes of payload */
     if (payload_length == 0) {
         is_long_packet          = 1;
-        payload_length          = LE32TOH(message->as.first_frame_long.FF_DL);
+        payload_length          = isotp_get_be32(message->as.first_frame_long.FF_DL);
         first_frame_data_length = (uint32_t)len - 6u;
     } else {
         first_frame_data_length = (uint32_t)len - 2u;
