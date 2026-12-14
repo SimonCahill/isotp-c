@@ -22,6 +22,15 @@
     #endif
 
     #define ISOTP_PACKED_STRUCT(content) typedef struct __attribute__((packed)) content
+#elif defined(__TI_COMPILER_VERSION__)
+    /* TI's compilers accept GCC's attributes, but define __little_endian__ or __big_endian__ rather than __BYTE_ORDER__. */
+    #if defined(__little_endian__)
+        #define ISOTP_BYTE_ORDER_LITTLE_ENDIAN
+    #elif !defined(__big_endian__)
+        #error "unsupported byte ordering"
+    #endif
+
+    #define ISOTP_PACKED_STRUCT(content) typedef struct __attribute__((packed)) content
 #endif
 
 /**************************************************************
@@ -182,7 +191,7 @@ ISOTP_PACKED_STRUCT({
     uint8_t  set_to_zero_high : 4;
     uint8_t  type             : 4;
     uint8_t  set_to_zero_low;
-    uint32_t FF_DL;
+    uint8_t  FF_DL[4]; /* most significant byte first */
     uint8_t  data[ISO_TP_MAX_CAN_FRAME_SIZE - 6];
 } IsoTpFirstFrameLong);
 
@@ -272,7 +281,7 @@ ISOTP_PACKED_STRUCT({
     uint8_t  type             : 4;
     uint8_t  set_to_zero_high : 4;
     uint8_t  set_to_zero_low;
-    uint32_t FF_DL;
+    uint8_t  FF_DL[4]; /* most significant byte first */
     uint8_t  data[ISO_TP_MAX_CAN_FRAME_SIZE - 6];
 } IsoTpFirstFrameLong);
 
