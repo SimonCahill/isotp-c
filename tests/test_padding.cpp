@@ -76,7 +76,9 @@ namespace {
     }
 
     std::string lengthCaseName(const testing::TestParamInfo<int>& info) {
-        if (CAPACITY == 8 && info.param == 9) { return "NineBytesInEightByteBuffer"; }
+        if constexpr (CAPACITY == 8) {
+            if (info.param == 9) { return "NineBytesInEightByteBuffer"; }
+        }
         if (info.param == 0) { return "ZeroLength"; }
         if (info.param == CAPACITY) { return "ExactCapacity"; }
         if (info.param == CAPACITY + 1) { return "OneByteBeyondCapacity"; }
