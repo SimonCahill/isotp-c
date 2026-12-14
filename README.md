@@ -154,6 +154,20 @@ make USE_STATIC_LIBRARY=ON MAX_CAN_FRAME_SIZE=64 all
 `make tests` configures and runs the CMake unit suite. `make fuzzing` builds the
 libFuzzer receive target with Clang; see the [fuzzing guide](https://github.com/SimonCahill/isotp-c/blob/master/fuzz/README.md).
 
+### Embedded cross-compilation
+
+The [embedded CI workflow](.github/workflows/embedded.yml) builds the static
+library and integration examples through both CMake and native Makefiles, with
+GCC and Clang for Arm Cortex-M0/M4/M7, 32/64-bit RISC-V, and Espressif
+ESP32/S2/S3/C3/C6. Each target checks Classical
+CAN, CAN FD with optional features, and a small configuration without formatted
+errors. These are compile checks; runtime tests run separately on the host.
+Separate GCC diagnostics jobs keep built-in libc checks enabled and test six
+optimization levels, including `-Og`, with assertions both enabled and disabled.
+
+See [Embedded builds](docs/embedded-builds.md) for toolchain installation,
+local commands, compiler versions, and the scope of these checks.
+
 ## Configuration
 
 Use CMake options when the library is a CMake dependency, Make variables with
@@ -288,6 +302,55 @@ and functional traffic can have independent receive state.
 
 ## Tests, fuzzing, and documentation
 
+Run the local CI checks from the repository root:
+
+```bash
+# All Linux CI checks, installing/reusing the pinned embedded toolchains.
+bash .github/scripts/run-ci.sh --install-toolchains
+
+# Host checks only, or selected groups.
+bash .github/scripts/run-ci.sh host
+bash .github/scripts/run-ci.sh --jobs 4 tests coverage
+bash .github/scripts/run-ci.sh diagnostics embedded
+
+# All four MSVC configurations, under Git Bash on Windows with VS 2022 installed.
+bash .github/scripts/run-ci.sh windows
+```
+
+The [runner](.github/scripts/run-ci.sh) follows both CI workflows. On Linux its
+default `all` group runs the version gate, documentation/examples, all six
+Release test configurations, both native Make builds, cppcheck/Infer, Debug
+coverage, fuzzer formatting and 5,000 seeded sanitizer runs, plus all ten
+embedded diagnostics targets and all 40 cross-build jobs (three profiles each).
+Windows/MSVC jobs require a separate Windows run; `all` on Windows runs the
+version gate and Windows matrix. Missing tools and failing checks produce a
+nonzero exit status, while independent checks continue and appear in the summary.
+
+Each invocation uses a fresh directory under `build-ci-local/` containing
+per-check logs, `results.tsv`, build artifacts, and coverage reports. Doxygen
+uses its usual `html/` output. Use `--build-dir DIR` to change the parent directory
+and `--jobs N` to change build/test parallelism (default: 2). Existing build trees
+and coverage counters are not reused. Run `--help` for individual groups and tool
+overrides. The script also works when invoked by its path from another directory.
+The runner does not install system packages.
+
+Host prerequisites are Bash, Git, CMake (3.21+ for the runner's CTest options),
+GNU Make, GCC/G++, gcov, gcovr (CI uses 8.6), Clang with libFuzzer/ASan/UBSan,
+clang-format, Ninja, GNU `timeout`, cppcheck, Infer (CI uses 1.3.0), Doxygen, and
+Graphviz. Initialize the documentation submodule with
+`git submodule update --init --recursive`. CMake fetches GoogleTest as needed;
+set `GOOGLETEST_SOURCE_DIR` to an existing v1.17.0 source checkout for offline
+tests. `VERSION_GATE_BASE_REF` selects the comparison commit/ref for the version
+gate, defaulting to `origin/master`; the existing gate only checks consistency
+if that ref is unavailable. Coverage uses GCC/gcov and enforces `gcovr.cfg`
+unchanged, searching only the current run's coverage build.
+
+Embedded checks need the [embedded toolchain prerequisites](docs/embedded-builds.md#run-locally),
+including `clang-18` for upstream Clang jobs. `--install-toolchains` uses the
+existing checksum-verifying Linux x86_64 installer. Without that flag, the runner
+uses toolchains already installed under `build-embedded/toolchains` (override
+with `EMBEDDED_TOOLCHAIN_ROOT`) and reports missing compilers as failures.
+
 Run the unit suite with:
 
 ```bash
@@ -295,6 +358,36 @@ cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Debug -Disotpc_ENABLE_TESTING=ON
 cmake --build build-tests
 ctest --test-dir build-tests --output-on-failure
 ```
+
+Run only the `isotp_memcpy` suite with:
+
+```bash
+ctest --test-dir build-tests -R '^isotp_test_memcpy' --output-on-failure
+```
+
+The suite runs with assertions enabled and with `NDEBUG`, covering input checks,
+error precedence, size boundaries, unchanged buffers on rejection, exact copies,
+and overlapping ranges. On platforms exposing `__assert_fail` (such as Linux),
+an additional test target injects invalid `memmove` return values to exercise the
+assertion failure branches. Its C bridge loads the system string headers before
+redirecting `memmove`, keeping fortified inline wrappers from bypassing the stub
+in optimized builds. Its assertion handler exits normally so coverage data
+from the child process is saved. Enable `isotpc_ENABLE_COVERAGE` in a Debug build
+to instrument the test subjects; the fault-injection target covers all 14 branches
+of `isotp_memcpy`, including both operands of the null-pointer check.
+
+Run the padding overflow regression suite with:
+
+```bash
+ctest --test-dir build-tests -R '^isotp_test_padding_' --output-on-failure
+```
+
+This suite tests all 256 input lengths at each supported frame capacity, with
+padding enabled and disabled (4,096 cases). It checks the returned length,
+payload preservation, padding bytes, and buffer guards. Oversized inputs must
+return `ISOTP_RET_LENGTH` without modifying memory, including the regression
+for a length of nine bytes in an eight-byte frame buffer. A test-only C bridge
+calls the private helper in the actual implementation.
 
 Compile every integration example with strict warnings:
 
